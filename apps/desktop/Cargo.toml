@@ -1,0 +1,21 @@
+[package]
+name = "marshal-desktop"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+eframe.workspace = true
+marshal-commands = { version = "=0.1.0", path = "../../crates/marshal-commands" }
+marshal-core = { version = "=0.1.0", path = "../../crates/marshal-core" }
+marshal-packages = { version = "=0.1.0", path = "../../crates/marshal-packages" }
+marshal-platform = { version = "=0.1.0", path = "../../crates/marshal-platform" }
+marshal-services = { version = "=0.1.0", path = "../../crates/marshal-services" }
+marshal-sites = { version = "=0.1.0", path = "../../crates/marshal-sites" }
+serde.workspace = true
+serde_json.workspace = true
+tray-icon.workspace = true
+
+[lints]
+workspace = true

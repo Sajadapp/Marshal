@@ -1,0 +1,3 @@
+* text=auto eol=lf
+*.der binary
+third-party/licenses/** -text -whitespace

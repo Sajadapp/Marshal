@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  windows-ci:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      # Official v4.2.2 revision, independently read with git ls-remote.
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Install exact Rust toolchain and fetch locked dependencies
+        shell: pwsh
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --component rustfmt,clippy --no-self-update
+          if ($LASTEXITCODE -ne 0) { throw 'Rust installation failed' }
+          rustc -Vv
+          if ($LASTEXITCODE -ne 0) { throw 'Rust identity failed' }
+          cargo fetch --locked --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { throw 'Locked dependency fetch failed' }
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Verify declared minimum Rust
+        shell: pwsh
+        run: |
+          rustup toolchain install 1.88.0 --profile minimal --no-self-update
+          if ($LASTEXITCODE -ne 0) { throw 'Minimum Rust installation failed' }
+          cargo +1.88.0 check --workspace --all-targets --locked
+          if ($LASTEXITCODE -ne 0) { throw 'Minimum Rust check failed' }
+      - name: Run clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Run workspace tests
+        shell: pwsh
+        run: |
+          cargo build --workspace --bins --locked --offline
+          if ($LASTEXITCODE -ne 0) { throw 'Matching CLI/desktop/helper prerequisite build failed' }
+          cargo test --workspace --locked --offline
+          if ($LASTEXITCODE -ne 0) { throw 'Workspace tests failed' }
+      - name: Check dependency advisories, licenses, bans and sources
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = '0.22.3'
+          $name = "cargo-deny-$version-x86_64-pc-windows-msvc"
+          $archive = Join-Path $env:RUNNER_TEMP "$name.tar.gz"
+          Invoke-WebRequest "https://github.com/EmbarkStudios/cargo-deny/releases/download/$version/$name.tar.gz" -OutFile $archive
+          $expected = '244ce1116e926a0c16dec32fffcaac92f6580c14768c8609c3be6861291d724c'
+          if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant() -ne $expected) {
+            throw 'Official Cargo-deny archive SHA-256 mismatch'
+          }
+          tar -xzf $archive -C $env:RUNNER_TEMP "$name/cargo-deny.exe"
+          if ($LASTEXITCODE -ne 0) { throw 'Cargo-deny extraction failed' }
+          $deny = Join-Path $env:RUNNER_TEMP "$name/cargo-deny.exe"
+          $identity = & $deny --version
+          if ($LASTEXITCODE -ne 0 -or $identity -notmatch '^cargo-deny 0\.22\.3$') { throw 'Cargo-deny version mismatch' }
+          foreach ($check in @('licenses', 'advisories', 'bans', 'sources')) {
+            & $deny --color never --locked check $check
+            if ($LASTEXITCODE -ne 0) { throw "Cargo-deny $check failed" }
+          }

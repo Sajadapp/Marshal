@@ -1,0 +1,23 @@
+[package]
+name = "marshal"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+marshal-core = { version = "=0.1.0", path = "../../crates/marshal-core" }
+marshal-platform = { version = "=0.1.0", path = "../../crates/marshal-platform" }
+marshal-services = { version = "=0.1.0", path = "../../crates/marshal-services" }
+marshal-commands = { version = "=0.1.0", path = "../../crates/marshal-commands" }
+marshal-sites = { version = "=0.1.0", path = "../../crates/marshal-sites" }
+marshal-packages = { version = "=0.1.0", path = "../../crates/marshal-packages" }
+serde_json.workspace = true
+
+[dev-dependencies]
+marshal-db = { version = "=0.1.0", path = "../../crates/marshal-db" }
+sha2.workspace = true
+hex.workspace = true
+
+[lints]
+workspace = true

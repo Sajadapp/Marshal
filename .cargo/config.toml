@@ -1,0 +1,3 @@
+[resolver]
+# Release builds still use --locked; future deliberate resolution respects MSRV.
+incompatible-rust-versions = "fallback"

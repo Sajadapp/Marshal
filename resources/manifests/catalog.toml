@@ -1,0 +1,112 @@
+# Embedded Windows x64 runtime catalog. Archives are downloaded on demand, never bundled.
+# Pins are established from publisher metadata and independently downloaded bytes.
+# See docs/RUNTIME_INSTALLATION.md for provenance, prerequisites and support.
+
+[[entry]]
+id = "apache"
+display_name = "Apache HTTP Server"
+version = "2.4.72"
+target_subdir = "apache/httpd-2.4.72-win64"
+download_url = "https://www.apachelounge.com/download/VS18/binaries/httpd-2.4.72-261209-Win64-VS18.zip"
+sha256 = "12940ba85884332b3cbf6c0e3b03dd74819087df6bc42032b4105b7d847c61a2"
+checksum_status = "verified"
+archive_format = "zip"
+entrypoint = "bin/httpd.exe"
+
+
+[[entry]]
+id = "mysql"
+display_name = "MySQL Community Server"
+version = "8.4.13.1"
+target_subdir = "mysql/mysql-8.4.13.1-winx64"
+download_url = "https://cdn.mysql.com/Downloads/MySQL-8.4/mysql-8.4.13.1-winx64.zip"
+sha256 = "b96b13299bd0e74deaf543ae77d7aea5dac57bfae24ae30902d8899912a43382"
+checksum_status = "verified"
+archive_format = "zip"
+entrypoint = "bin/mysqld.exe"
+
+
+[[entry]]
+id = "mailpit"
+display_name = "Mailpit"
+version = "1.35.0"
+target_subdir = "mailpit/mailpit-1.35.0"
+download_url = "https://github.com/axllent/mailpit/releases/download/v1.35.0/mailpit-windows-amd64.zip"
+sha256 = "ab7e1b51b8ba38d82ba8862ed8ca16bb2733b5490e311d741bbaf4156a3ef33b"
+checksum_status = "verified"
+archive_format = "zip"
+entrypoint = "mailpit.exe"
+
+
+[[entry]]
+id = "nginx"
+display_name = "Nginx"
+version = "1.30.9"
+target_subdir = "nginx/nginx-1.30.9"
+download_url = "https://nginx.org/download/nginx-1.30.9.zip"
+sha256 = "db2abd0f1a9fcee92a07ecaeb929a721fe40efe1171ea8cecb3317297791559a"
+checksum_status = "verified"
+archive_format = "zip"
+entrypoint = "nginx.exe"
+
+
+[[entry]]
+id = "php"
+display_name = "PHP"
+version = "8.3.37"
+target_subdir = "php/php-8.3.37-ts-win64"
+download_url = "https://downloads.php.net/~windows/releases/php-8.3.37-Win32-vs16-x64.zip"
+sha256 = "07984bdcfd4391888954c2e73b1cf2c0d403cfa5fd8cb32ad60ddcd854c6b7de"
+checksum_status = "verified"
+archive_format = "zip"
+entrypoint = "php.exe"
+
+
+[[entry]]
+id = "nodejs"
+display_name = "Node.js"
+version = "22.24.0"
+target_subdir = "nodejs/node-v22.24.0-win-x64"
+download_url = "https://nodejs.org/dist/v22.24.0/node-v22.24.0-win-x64.zip"
+sha256 = "4263b6f719b291ceec663d4416100e745429f3981e76eb97d362409e635e3366"
+checksum_status = "verified"
+archive_format = "zip"
+entrypoint = "node.exe"
+
+
+[[entry]]
+id = "python"
+display_name = "Python"
+version = "3.14.11"
+target_subdir = "python/python-3.14.11-embed-amd64"
+download_url = "https://www.python.org/ftp/python/3.14.11/python-3.14.11-embed-amd64.zip"
+sha256 = "52b9775fe08eb7344068fb2ea161482cd78fdccbbe921603271cd60aaaec5964"
+checksum_status = "verified"
+archive_format = "zip"
+entrypoint = "python.exe"
+
+
+[[entry]]
+id = "cloudflared"
+display_name = "Cloudflare Tunnel (cloudflared)"
+version = "2026.12.0"
+target_subdir = "cloudflared"
+download_url = "https://github.com/cloudflare/cloudflared/releases/download/2026.12.0/cloudflared-windows-amd64.exe"
+sha256 = "d0e5ea55d46d0d28e5b55029f5a960b08751594634eb75e43652aeeb0082bcba"
+checksum_status = "verified"
+archive_format = "exe"
+entrypoint = "cloudflared.exe"
+optional = true
+
+
+[[entry]]
+id = "mariadb"
+display_name = "MariaDB Server"
+version = "11.4.14"
+target_subdir = "mariadb/mariadb-11.4.14-winx64"
+download_url = "https://archive.mariadb.org/mariadb-11.4.14/winx64-packages/mariadb-11.4.14-winx64.zip"
+sha256 = "9d9b410eb7b65f6616f29d933d76ee90cf7af4ba179a2d437e0f09f5bf6650df"
+checksum_status = "verified"
+archive_format = "zip"
+entrypoint = "bin/mariadbd.exe"
+optional = true

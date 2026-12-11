@@ -1,0 +1,14 @@
+[package]
+name = "marshal-commands"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+marshal-core = { version = "=0.1.0", path = "../marshal-core" }
+marshal-services = { version = "=0.1.0", path = "../marshal-services" }
+serde_json.workspace = true
+
+[lints]
+workspace = true
