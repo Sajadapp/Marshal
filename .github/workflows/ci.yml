@@ -42,7 +42,7 @@ jobs:
         run: |
           cargo build --workspace --bins --locked --offline
           if ($LASTEXITCODE -ne 0) { throw 'Matching CLI/desktop/helper prerequisite build failed' }
-          cargo test --workspace --locked --offline
+          ./scripts/ci-medium-tests.ps1
           if ($LASTEXITCODE -ne 0) { throw 'Workspace tests failed' }
       - name: Check dependency advisories, licenses, bans and sources
         shell: pwsh
