@@ -34,7 +34,7 @@ public static class MediumTests {
     static void Check(bool success, string operation) {
         if (!success) throw new Win32Exception(Marshal.GetLastWin32Error(), operation);
     }
-    public static int Run(string executable, string command, string directory) {
+    public static int Run(string executable, string command, string directory, Action progress) {
         IntPtr original=IntPtr.Zero, reduced=IntPtr.Zero, sid=IntPtr.Zero;
         ProcessInfo child=new ProcessInfo();
         try {
@@ -46,7 +46,10 @@ public static class MediumTests {
             Check(SetTokenInformation(reduced, 25, ref label, (uint)Marshal.SizeOf<Label>()+GetLengthSid(sid)), "Set Medium integrity");
             Startup startup=new Startup { cb=Marshal.SizeOf<Startup>() };
             Check(CreateProcessWithTokenW(reduced, 0, executable, new StringBuilder(command), 0x08000000, IntPtr.Zero, directory, ref startup, out child), "Launch Medium tests");
-            if (WaitForSingleObject(child.process, 0xFFFFFFFF)!=0) throw new Win32Exception(Marshal.GetLastWin32Error(), "Wait for tests");
+            uint wait;
+            while ((wait=WaitForSingleObject(child.process, 1000))==258) progress();
+            progress();
+            if (wait!=0) throw new Win32Exception(Marshal.GetLastWin32Error(), "Wait for tests");
             uint code;
             Check(GetExitCodeProcess(child.process, out code), "Read test exit code");
             return checked((int)code);
@@ -82,6 +85,19 @@ $log = Join-Path $env:RUNNER_TEMP 'marshal-medium-tests.log'
 '@ | Set-Content -LiteralPath $childScript -Encoding utf8
 $pwsh = (Get-Process -Id $PID).Path
 $command = '"' + $pwsh + '" -NoLogo -NoProfile -NonInteractive -File "' + $childScript + '"'
-$code = [MediumTests]::Run($pwsh, $command, (Get-Location).Path)
-if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log }
+$script:testLogReader = $null
+try {
+    $code = [MediumTests]::Run($pwsh, $command, (Get-Location).Path, [Action]{
+        if ($null -eq $script:testLogReader -and (Test-Path -LiteralPath $log)) {
+            $stream = [IO.File]::Open($log, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
+            $script:testLogReader = [IO.StreamReader]::new($stream)
+        }
+        if ($null -ne $script:testLogReader) {
+            $chunk = $script:testLogReader.ReadToEnd()
+            if ($chunk.Length -gt 0) { Write-Host -NoNewline $chunk }
+        }
+    })
+} finally {
+    if ($null -ne $script:testLogReader) { $script:testLogReader.Dispose() }
+}
 if ($code -ne 0) { throw "Medium-integrity workspace tests failed: $code" }
