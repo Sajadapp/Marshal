@@ -2,7 +2,7 @@
 
 ## In progress
 
-- F02: Initial private push completed. The first hosted run failed because its elevated runner token was correctly rejected by production privilege enforcement. A CI-only filtered Medium-token launcher retains the full test command and fails closed if the child remains an administrator or lacks Medium integrity. Hosted retry pending.
+- F02: Initial private push completed. The first hosted run failed because its elevated runner token was correctly rejected by production privilege enforcement. A filtered-token CI launcher did not produce child output and its run was cancelled; the cause of that launch stall is unverified. The replacement uses a disposable standard local account on the hosted VM, retains the full test command and verifies Medium integrity/non-administrator status. Hosted retry pending.
 - First run and failure logs: https://github.com/Sajadapp/Marshal/actions/runs/48893699653 .
 
 ## Open
