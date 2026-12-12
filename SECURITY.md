@@ -6,7 +6,7 @@ Marshal is a development preview. No version is designated a supported productio
 
 Report suspected vulnerabilities privately to [progeminiacc22@gmail.com](mailto:progeminiacc22@gmail.com), the security contact designated by the project owner. Do not disclose vulnerability details in public issues.
 
-Release gate F11 is partially resolved: the owner supplied this address on 2026-12-12. The owner confirmed responsibility for regular mailbox monitoring. A harmless test email was sent on 2026-12-12; receipt verification by reply remains pending; no response-time guarantee is made. GitHub private reporting below is an alternative only when enabled.
+Release gate F11 was resolved on 2026-12-12 through the email route: a harmless test message received a reply from the designated mailbox confirming the verification identifier and owner responsibility. The owner also confirmed responsibility for regular monitoring. No response-time guarantee is made. See [verification audit](docs/F11_FOLLOWUP_AUDIT.md). GitHub private reporting below is an alternative only when enabled.
 
 Use **Security > Report a vulnerability** on the GitHub repository when private vulnerability reporting is available. If the action is unavailable, open an issue requesting a private reporting channel without disclosing technical details. Do not post vulnerabilities, credentials, keys, databases or sensitive logs publicly.
 
