@@ -11,16 +11,22 @@ Original code is licensed under **MIT OR Apache-2.0**. Dependencies retain their
 
 Marshal is an experimental Windows x64 preview. See [supported environments and limitations](docs/WINDOWS_SUPPORT.md).
 
-## Install the preview
+## Download the Windows preview
 
-If you have a Marshal Release ZIP, install the Microsoft Visual C++ v14 x64
-Redistributable if missing, then extract the complete ZIP into a private writable
-folder. Verify its SHA-256 against the trusted release manifest. Keep all three
-executables and bundled guides/licenses together. Do not run as administrator.
-See [runtime installation](docs/RUNTIME_INSTALLATION.md) for prerequisites,
-on-demand stack installation and first startup. Source ZIPs contain no executables;
-build those using the instructions below. A published download URL is not yet
-configured in this repository.
+**[Download Marshal for Windows x64 (ZIP, 17.9 MB)](https://github.com/Sajadapp/Marshal/releases/download/v0.1.0-preview/marshal-0.1.0-preview-windows-x64.zip)**
+
+[Release notes and assets](https://github.com/Sajadapp/Marshal/releases/tag/v0.1.0-preview) · Experimental, unsigned preview.
+Extract the complete ZIP and run `marshal-desktop.exe` as an ordinary user.
+Install the Microsoft Visual C++ v14 x64 Redistributable if missing;
+see [runtime installation](docs/RUNTIME_INSTALLATION.md).
+GitHub's source archives contain no executables.
+
+Verify the downloaded ZIP with `Get-FileHash ./marshal-0.1.0-preview-windows-x64.zip -Algorithm SHA256`.
+Expected SHA-256:
+`7c04b25d4b3e075bb754ce2a9c306effc37e3e42219309c8d64d07c1a15d7458`.
+
+This version is a prerelease. Use the explicit links above; GitHub's
+`/releases/latest` endpoint excludes prereleases ([GitHub documentation](https://docs.github.com/en/rest/releases/releases#get-the-latest-release)).
 
 ## Build
 
