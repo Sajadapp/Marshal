@@ -1,5 +1,10 @@
 # Marshal
 
+[![Rust: 1.88+](https://img.shields.io/badge/rust-1.88%2B-007ec6?style=flat)](Cargo.toml)
+[![Platform: Windows x64](https://img.shields.io/badge/platform-Windows%20x64-007ec6?style=flat)](docs/WINDOWS_SUPPORT.md)
+[![Architecture: 7 crates | 3 apps](https://img.shields.io/badge/architecture-7%20crates%20%7C%203%20apps-97ca00?style=flat)](Cargo.toml)
+[![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-fe7d37?style=flat)](LICENSE-MIT)
+
 Marshal is a portable development environment manager for Windows, with an egui desktop, a CLI and a local MCP server. It manages development services, sites, runtime packages and project backups.
 
 Original code is licensed under **MIT OR Apache-2.0**. Dependencies retain their own licenses; see [third-party notices](THIRD_PARTY_NOTICES.md).
