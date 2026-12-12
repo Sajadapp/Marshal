@@ -31,6 +31,7 @@ pub struct MarshalDesktopApp {
     state: DashboardState,
     worker: DesktopWorker,
     tray: Option<TrayController>,
+    brand_texture: egui::TextureHandle,
     last_poll: Instant,
     last_title: String,
     theme_applied: bool,
@@ -71,11 +72,20 @@ impl MarshalDesktopApp {
             worker.send(WorkerCommand::StartAll(enabled));
         }
         let tray = TrayController::try_new();
+        let brand_texture = ctx.load_texture(
+            "marshal-brand",
+            egui::ColorImage::from_rgba_unmultiplied(
+                [256, 256],
+                include_bytes!("../../../resources/branding/marshal-app-256.rgba"),
+            ),
+            egui::TextureOptions::LINEAR,
+        );
         Self {
             root,
             state,
             worker,
             tray,
+            brand_texture,
             last_poll: Instant::now(),
             last_title: String::new(),
             theme_applied: false,
@@ -230,23 +240,12 @@ impl MarshalDesktopApp {
             })
     }
 
-    fn paint_marshal_badge(ui: &mut egui::Ui) {
+    fn paint_marshal_badge(&self, ui: &mut egui::Ui) {
         let (rect, _) = ui.allocate_exact_size(egui::vec2(32.0, 32.0), egui::Sense::hover());
-        let p = ui.painter_at(rect);
-        let c = rect.center();
-        let r = rect.shrink(2.0);
-        p.rect_filled(r, 8.0, ACCENT_BLUE);
-        p.rect_stroke(
-            r,
-            8.0,
-            egui::Stroke::new(1.0_f32, TEAL_ON),
-            egui::StrokeKind::Inside,
-        );
-        p.text(
-            c,
-            egui::Align2::CENTER_CENTER,
-            "M",
-            egui::FontId::proportional(18.0),
+        ui.painter().image(
+            self.brand_texture.id(),
+            rect.shrink(2.0),
+            egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0)),
             egui::Color32::WHITE,
         );
     }
@@ -562,7 +561,7 @@ impl MarshalDesktopApp {
 
     fn render_header(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         ui.horizontal(|ui| {
-            Self::paint_marshal_badge(ui);
+            self.paint_marshal_badge(ui);
             ui.add_space(6.0);
             ui.menu_button("Menu", |ui| {
                 self.render_unified_menu(ui, ctx);

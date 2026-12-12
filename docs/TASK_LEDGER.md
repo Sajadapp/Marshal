@@ -13,3 +13,12 @@
 - Private vulnerability reporting GET and enable PUT each returned HTTP 404 on 2026-12-12; activation is not claimed. Repository visibility remains private.
 
 No public release, visibility change or binary upload performed. See [current follow-up audit](F11_FOLLOWUP_AUDIT.md).
+
+## Approved branding publication — 2026-12-13
+
+- Synchronized with existing main commit 168407cd69bc3f944b8c5255465ca9f8df8de2ba; preserved its published-preview download instructions and all unrelated newer work. Source snapshot had no Git metadata; only branding assets and integration changes were transferred.
+- Added 25 approved production/proof assets under resources/branding/, scripts/generate_branding.py and the Windows icon build script. README uses the new wordmark. Header has one in-content logo; title bar and tray share the approved icon. No dependency or lockfile changes.
+- Verified all 25 assets byte-for-byte against the approved source, PNG/SVG validity, RGBA dimensions/pixels, and all six icon image payloads embedded in the built executable against marshal.ico. Verified on disk: marshal.ico 28,924 bytes; generate_branding.py 5,844 bytes; debug marshal-desktop.exe 18,639,872 bytes (build output excluded from Git).
+- Passed: `cargo fmt --all -- --check`; `cargo build --workspace --bins --locked --offline`; `cargo test -p marshal-desktop --locked --offline` (18 passed, 0 failed, 1 ignored); `cargo clippy --workspace --all-targets --locked --offline -- -D warnings`. Full workspace runtime tests were not rerun locally because this mission excludes Windows settings changes; the previous hosted CI result above remains historical evidence, not a claim about this commit.
+- Remaining visual tasks: replace the old GIF and Services/Projects screenshots. They have not been updated and do not demonstrate the new identity.
+- Publication scope is source branding only. No release/tag creation, existing v0.1.0-preview release edits, visibility changes, active application/MCP changes, or user data/service/Windows settings changes are part of this task. Historical publication status above is retained as prior-task context.

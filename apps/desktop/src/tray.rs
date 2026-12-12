@@ -1,4 +1,4 @@
-//! System tray integration (`tray-icon`) with embedded generated RGBA icon.
+//! System tray integration (`tray-icon`) with embedded authoritative Marshal RGBA icon.
 
 use tray_icon::menu::{Menu, MenuEvent, MenuId, MenuItem};
 use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
@@ -20,25 +20,11 @@ pub struct TrayController {
 }
 
 pub fn generated_rgba_bytes() -> (Vec<u8>, u32, u32) {
-    let size = 32usize;
-    let mut rgba = Vec::with_capacity(size * size * 4);
-    for y in 0..size {
-        for x in 0..size {
-            let border = x <= 1 || y <= 1 || x >= size - 2 || y >= size - 2;
-            let in_m = ((6..=9).contains(&x) || (22..=25).contains(&x)) && (7..=24).contains(&y)
-                || ((10..=12).contains(&x) || (19..=21).contains(&x)) && (9..=14).contains(&y)
-                || ((13..=14).contains(&x) || (17..=18).contains(&x)) && (12..=17).contains(&y)
-                || ((15..=16).contains(&x) && (14..=19).contains(&y));
-            if border {
-                rgba.extend_from_slice(&[15, 157, 88, 255]);
-            } else if in_m {
-                rgba.extend_from_slice(&[255, 255, 255, 255]);
-            } else {
-                rgba.extend_from_slice(&[0, 103, 192, 255]);
-            }
-        }
-    }
-    (rgba, size as u32, size as u32)
+    (
+        include_bytes!("../../../resources/branding/marshal-app-32.rgba").to_vec(),
+        32,
+        32,
+    )
 }
 
 fn generated_rgba_icon() -> Option<Icon> {
