@@ -2,6 +2,8 @@
 
 <img src="resources/branding/marshal-wordmark.png" alt="Marshal" width="720">
 
+<img src="resources/branding/marshal-demo.gif" alt="Marshal desktop interface demo" width="800">
+
 [![Rust: 1.88+](https://img.shields.io/badge/rust-1.88%2B-007ec6?style=flat)](Cargo.toml)
 [![Platform: Windows x64](https://img.shields.io/badge/platform-Windows%20x64-007ec6?style=flat)](docs/WINDOWS_SUPPORT.md)
 [![Architecture: 7 crates | 3 apps](https://img.shields.io/badge/architecture-7%20crates%20%7C%203%20apps-97ca00?style=flat)](Cargo.toml)
