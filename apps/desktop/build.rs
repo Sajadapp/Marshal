@@ -4,6 +4,7 @@ use std::{env, error::Error, fs, path::PathBuf, process::Command};
 fn main() -> Result<(), Box<dyn Error>> {
     println!("cargo:rerun-if-changed=../../resources/branding/marshal.ico");
     println!("cargo:rerun-if-env-changed=MARSHAL_RC");
+    println!("cargo:rerun-if-env-changed=MARSHAL_CONTROLLED_BUILD");
     if env::var("CARGO_CFG_TARGET_OS")? != "windows" {
         return Ok(());
     }
@@ -20,6 +21,14 @@ fn main() -> Result<(), Box<dyn Error>> {
             icon.display().to_string().replace('\\', "/")
         ),
     )?;
+    if env::var_os("MARSHAL_CONTROLLED_BUILD").is_some() {
+        let selected = env::var_os("MARSHAL_RC")
+            .map(PathBuf::from)
+            .ok_or("controlled build requires explicit MARSHAL_RC from build_control.py")?;
+        if !selected.is_absolute() || !selected.is_file() {
+            return Err("controlled resource compiler must be an existing absolute file; rerun controlled tool discovery".into());
+        }
+    }
     let compiler = env::var_os("MARSHAL_RC")
         .map(PathBuf::from)
         .unwrap_or_else(|| {

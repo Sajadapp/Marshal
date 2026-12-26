@@ -5,7 +5,9 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use eframe::egui;
-use marshal_core::{display_clean_path, Preferences, ServicePortConfig, ServiceState};
+use marshal_core::{
+    display_clean_path, MarshalError, Preferences, ServicePortConfig, ServiceState,
+};
 
 use crate::mcp_config::McpAutoConnectTarget;
 use crate::state::{
@@ -40,12 +42,8 @@ pub struct MarshalDesktopApp {
 }
 
 impl MarshalDesktopApp {
-    pub fn new(
-        root: PathBuf,
-        preferences: Preferences,
-        local_ip: String,
-        ctx: egui::Context,
-    ) -> Self {
+    pub fn new(startup: crate::startup::Startup, local_ip: String, ctx: egui::Context) -> Self {
+        let (root, preferences) = startup.into_parts();
         let repaint_ctx = ctx.clone();
         let start_auto = preferences.general.start_all_automatically;
         let worker = DesktopWorker::spawn(
@@ -109,21 +107,28 @@ impl MarshalDesktopApp {
         if self.last_saved_window_size != Some((w, h)) {
             let dirty_at = self.window_resize_dirty_at.get_or_insert_with(Instant::now);
             if dirty_at.elapsed() >= Duration::from_millis(600) {
-                self.persist_window_size(w, h);
+                if let Err(error) = self.persist_window_size(w, h) {
+                    self.state.banner = Some(crate::state::BannerMessage {
+                        kind: BannerKind::Error,
+                        code: Some(error.code().into()),
+                        text: format!("Could not save window size beneath '{}'. {error}. Check directory permissions and available disk space, then retry.", self.root.display()),
+                    });
+                    self.window_resize_dirty_at = Some(Instant::now());
+                }
             }
         } else {
             self.window_resize_dirty_at = None;
         }
     }
 
-    fn persist_window_size(&mut self, w: u32, h: u32) {
-        self.state.preferences.general.window_width = Some(w);
-        self.state.preferences.general.window_height = Some(h);
+    fn persist_window_size(&mut self, w: u32, h: u32) -> Result<(), MarshalError> {
+        self.state.preferences =
+            crate::startup::persist_size(&self.root, &self.state.preferences, w, h)?;
         self.state.draft_preferences.general.window_width = Some(w);
         self.state.draft_preferences.general.window_height = Some(h);
-        let _ = self.state.preferences.save_for_root(&self.root);
         self.last_saved_window_size = Some((w, h));
         self.window_resize_dirty_at = None;
+        Ok(())
     }
 
     fn configure_light_visuals(ctx: &egui::Context) {

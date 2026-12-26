@@ -1,11 +1,15 @@
 //! Signed, compile-anchored pairing; filenames and caller claims are not trust anchors.
+use crate::{
+    pairing_policy as policy,
+    pairing_review_io::{runtime_path, LockedFile},
+    pairing_review_store::{ApprovalSource, ApprovalStore},
+};
 use marshal_core::MarshalError;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::{
-    fs::{File, OpenOptions},
+    fs::File,
     io::Read,
-    os::windows::fs::OpenOptionsExt,
     path::{Path, PathBuf},
 };
 use windows_sys::Win32::Security::Cryptography::{
@@ -20,26 +24,10 @@ pub(crate) fn denied(detail: impl Into<String>) -> MarshalError {
 }
 pub(crate) fn bytes(path: &Path, limit: u64) -> Result<Vec<u8>, MarshalError> {
     let mut file = locked(path)?;
-    let mut data = Vec::new();
-    file.by_ref()
-        .take(limit + 1)
-        .read_to_end(&mut data)
-        .map_err(|e| MarshalError::io(path.display().to_string(), e))?;
-    if data.len() as u64 > limit {
-        return Err(denied(
-            "pairing/operation input exceeds limit; select an intact paired build",
-        ));
-    }
-    Ok(data)
+    file.read_bounded(limit)
 }
-pub(crate) fn locked(path: &Path) -> Result<File, MarshalError> {
-    crate::path::reject_redirected_ancestors(path)?;
-    OpenOptions::new()
-        .read(true)
-        .share_mode(1)
-        .custom_flags(0x0020_0000)
-        .open(path)
-        .map_err(|e| MarshalError::io(path.display().to_string(), e))
+pub(crate) fn locked(path: &Path) -> Result<LockedFile, MarshalError> {
+    LockedFile::open_runtime(path)
 }
 pub(crate) fn file_hash(file: &mut File) -> Result<String, MarshalError> {
     let mut digest = Sha256::new();
@@ -170,87 +158,147 @@ pub(crate) fn digest(value: &Value) -> Result<String, MarshalError> {
 
 pub(crate) struct Pairing {
     pub directory: PathBuf,
-    pub payload: Value,
-    _manifest: Option<File>,
+    payload: Value,
+    activation: ApprovalStore,
+    _manifest: LockedFile,
+    _images: Vec<LockedFile>,
 }
 impl Pairing {
     pub fn current() -> Result<Self, MarshalError> {
-        let key=option_env!("MARSHAL_PAIRING_PUBLIC_KEY").ok_or_else(||denied("build has no compiled pairing trust key; obtain an owner-provisioned paired build; runtime keys are not accepted"))?;
-        let release = option_env!("MARSHAL_PAIRING_RELEASE").ok_or_else(|| {
-            denied("build has no pairing release identifier; obtain a correctly provisioned build")
-        })?;
-        let own = std::env::current_exe().map_err(|e| MarshalError::io("current executable", e))?;
+        let (key, release) = crate::pairing_anchor::compiled()?;
+        let own = runtime_path(
+            &std::env::current_exe().map_err(|e| MarshalError::io("current executable", e))?,
+        )?;
         let directory = own
             .parent()
             .ok_or_else(|| denied("executable has no parent"))?
             .to_path_buf();
-        let manifest_path = directory.join("marshal-pairing.json");
-        let manifest = locked(&manifest_path)?;
-        let data = bytes(&manifest_path, 64 * 1024)?;
-        let value: Value =
-            serde_json::from_slice(&data).map_err(|_| denied("invalid pairing manifest JSON"))?;
-        let key = hex::decode(key).map_err(|_| denied("compiled pairing key is not valid hex"))?;
-        let mut pairing = Self::verify(directory, &value, &key, release)?;
-        pairing._manifest = Some(manifest);
-        Ok(pairing)
-    }
-    pub fn verify(
-        directory: PathBuf,
-        value: &Value,
-        key: &[u8],
-        release: &str,
-    ) -> Result<Self, MarshalError> {
-        exact_keys(value, &["payload", "signature"])?;
-        let payload = &value["payload"];
-        exact_keys(
-            payload,
-            &[
-                "protocol",
-                "release",
-                "helper_sha256",
-                "cli_sha256",
-                "desktop_sha256",
-            ],
+        let activation = ApprovalStore::runtime()?;
+        let mut manifest = LockedFile::protected_runtime(&directory.join("marshal-pairing.json"))?;
+        let raw = manifest.read_bounded(16384)?;
+        let at = policy::now()?;
+        let payload =
+            policy::manifest(&raw, &crate::pairing_anchor::public_blob(key)?, release, at)?;
+        policy::active(
+            activation.snapshot(),
+            &payload,
+            &policy::sha(&raw),
+            &directory,
+            at,
         )?;
-        if payload["protocol"] != 1 || text(payload, "release")? != release || release.is_empty() {
-            return Err(denied("pairing protocol/release mismatch; update all three binaries and signed manifest together"));
+        let mut images = Vec::new();
+        for (name, field) in policy::ROLES {
+            let mut held = LockedFile::protected_runtime(&directory.join(name))?;
+            let bytes = held.read_bounded(128 * 1024 * 1024)?;
+            check_image(&bytes, text(&payload, field)?, key, release)?;
+            images.push(held);
         }
-        for field in ["helper_sha256", "cli_sha256", "desktop_sha256"] {
-            if !hash_text(text(payload, field)?) {
-                return Err(denied("invalid image hash in pairing manifest"));
-            }
-        }
-        let signature = hex::decode(text(value, "signature")?)
-            .map_err(|_| denied("invalid pairing signature encoding"))?;
-        let encoded =
-            serde_json::to_vec(payload).map_err(|_| denied("cannot encode pairing payload"))?;
-        verify_signature(key, &encoded, &signature)?;
-        Ok(Self {
+        let pair = Self {
             directory,
-            payload: payload.clone(),
-            _manifest: None,
-        })
-    }
-    pub fn image(&self, path: &Path, helper: bool) -> Result<File, MarshalError> {
-        let mut file = locked(path)?;
-        let path = std::fs::canonicalize(path)
-            .map_err(|e| MarshalError::io(path.display().to_string(), e))?;
-        let dir = std::fs::canonicalize(&self.directory)
-            .map_err(|e| MarshalError::io(self.directory.display().to_string(), e))?;
-        if path.parent() != Some(dir.as_path()) {
-            return Err(denied("paired image is outside the signed build directory"));
-        }
-        let hash = file_hash(&mut file)?;
-        let matches = if helper {
-            self.payload["helper_sha256"] == hash
-        } else {
-            self.payload["cli_sha256"] == hash || self.payload["desktop_sha256"] == hash
+            payload,
+            activation,
+            _manifest: manifest,
+            _images: images,
         };
-        if !matches {
-            return Err(denied(
-                "executable bytes do not match the signed pairing role; no operation authorized",
-            ));
+        pair.revalidate()?;
+        Ok(pair)
+    }
+    pub fn revalidate(&self) -> Result<(), MarshalError> {
+        self.activation.unchanged()?;
+        policy::window(&self.payload, policy::now()?)
+    }
+    pub fn image(&self, path: &Path, helper: bool) -> Result<LockedFile, MarshalError> {
+        checked_role(&self.directory, &self.payload, path, helper)
+    }
+}
+pub(crate) fn check_image(
+    bytes: &[u8],
+    hash: &str,
+    key: &str,
+    release: &str,
+) -> Result<(), MarshalError> {
+    if bytes.is_empty()
+        || bytes.len() > 128 * 1024 * 1024
+        || policy::sha(bytes) != hash
+        || crate::pairing_review::embedded(bytes)? != (key, release)
+    {
+        return Err(denied("paired image digest or embedded release/key mismatch; restore all three approved images"));
+    }
+    Ok(())
+}
+pub(crate) fn checked_role(
+    root: &Path,
+    payload: &Value,
+    path: &Path,
+    helper: bool,
+) -> Result<LockedFile, MarshalError> {
+    let mut file = locked(path)?;
+    let directory = runtime_path(&root.join("marshal.exe"))?;
+    let directory = directory
+        .parent()
+        .ok_or_else(|| denied("paired directory is missing"))?;
+    if file
+        .path
+        .parent()
+        .and_then(Path::to_str)
+        .zip(directory.to_str())
+        .is_none_or(|(parent, directory)| !parent.eq_ignore_ascii_case(directory))
+    {
+        return Err(denied("paired image is outside the signed build directory"));
+    }
+    let hash = file_hash(&mut file.file)?;
+    let matches = policy::ROLES.iter().any(|(name, field)| {
+        (*field == "helper_sha256") == helper
+            && file
+                .path
+                .file_name()
+                .and_then(|v| v.to_str())
+                .is_some_and(|n| n.eq_ignore_ascii_case(name))
+            && payload[*field] == hash
+    });
+    if !matches {
+        return Err(denied(
+            "executable bytes do not match the signed pairing role; no operation authorized",
+        ));
+    }
+    Ok(file)
+}
+
+#[cfg(test)]
+mod public_contract_tests {
+    #[test]
+    fn runtime_image_holds_ancestry_and_matches_the_selected_role() {
+        let root =
+            std::env::temp_dir().join(format!("marshal-pairing-runtime-{}", std::process::id()));
+        assert!(std::fs::create_dir(&root).is_ok());
+        let path = root.join("marshal-system.exe");
+        let bytes = b"public runtime file-handle fixture";
+        assert!(std::fs::write(&path, bytes).is_ok());
+        use sha2::{Digest, Sha256};
+        let payload = serde_json::json!({"helper_sha256":hex::encode(Sha256::digest(bytes)),"cli_sha256":"0".repeat(64),"desktop_sha256":"1".repeat(64)});
+        let held = super::checked_role(&root, &payload, &path, true);
+        assert!(held.is_ok());
+        assert!(super::checked_role(&root, &payload, &path, false).is_err());
+        assert!(std::fs::write(&path, b"changed").is_err());
+        assert!(std::fs::rename(&root, root.with_extension("moved")).is_err());
+        drop(held);
+        assert!(std::fs::write(&path, b"changed").is_ok());
+        assert!(super::checked_role(&root, &payload, &path, true).is_err());
+        // Retain disposable fixture evidence beneath the validation runner's TEMP.
+    }
+
+    #[test]
+    fn core_hashes_cannot_be_swapped_between_named_images() {
+        let root = std::env::temp_dir().join(format!("marshal-role-{}", std::process::id()));
+        assert!(std::fs::create_dir(&root).is_ok());
+        let cli = root.join("marshal.exe");
+        let desktop = root.join("marshal-desktop.exe");
+        let payload = serde_json::json!({"cli_sha256":super::policy::sha(b"cli"),"desktop_sha256":super::policy::sha(b"desktop")});
+        for (path, bytes) in [(&cli, b"cli".as_slice()), (&desktop, b"desktop".as_slice())] {
+            assert!(std::fs::write(path, bytes).is_ok());
+            assert!(super::checked_role(&root, &payload, path, false).is_ok());
         }
-        Ok(file)
+        assert!(std::fs::write(&cli, b"desktop").is_ok());
+        assert!(super::checked_role(&root, &payload, &cli, false).is_err());
     }
 }

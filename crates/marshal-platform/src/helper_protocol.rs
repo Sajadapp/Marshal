@@ -236,8 +236,8 @@ pub fn run_system_operation(operation: Value) -> Result<Value, MarshalError> {
         ..Default::default()
     };
 
+    pairing.revalidate()?;
     // SAFETY: pinned helper image, fixed runas verb, validated fixed broker arguments; buffers live through call.
-
     if unsafe { ShellExecuteExW(&mut info) } == 0 {
         return Err(denied(format!(
             "helper elevation cancelled or failed: {}; no operation sent",
@@ -295,6 +295,7 @@ pub fn run_system_operation(operation: Value) -> Result<Value, MarshalError> {
     )?;
 
     envelope["challenge"] = hello["challenge"].clone();
+    pairing.revalidate()?;
     // A failed frame write can still have delivered authorization to the helper.
     write(pipe.0, &envelope, deadline).map_err(|error| uncertain(&id, error))?;
 
@@ -426,6 +427,7 @@ pub fn serve_system_operation(pipe_name: &str, binding: &str) -> Result<(), Mars
 
     let requester = crate::ipc_identity::process_identity(core.0)?;
     let audit_identity = json!({"core_pid":pid,"core_token":format!("{requester:?}"),"helper_token":format!("{helper_identity:?}")});
+    pairing.revalidate()?;
     let result = crate::helper_effects::execute(&id, binding, operation, audit_identity);
 
     let response = match result {

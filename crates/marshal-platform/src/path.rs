@@ -17,6 +17,33 @@ impl WindowsPathPolicy {
     pub fn new() -> Self {
         Self
     }
+
+    /// Validate existing ancestry before creating a new portable root, then
+    /// revalidate the created directory before any application initialization.
+    pub fn prepare_root(&self, root: &Path) -> Result<PathBuf, MarshalError> {
+        reject_traversal(root)?;
+        let absolute: PathBuf = if root.is_absolute() {
+            root.to_path_buf()
+        } else {
+            std::env::current_dir()
+                .map_err(|error| {
+                    MarshalError::io("discover current directory for portable root", error)
+                })?
+                .join(root)
+        }
+        .components()
+        .collect();
+        // Inspect the supplied spelling before canonicalization can hide aliases.
+        crate::pairing_review_io::runtime_path(&absolute.join("root-check"))?;
+        reject_redirected_ancestors(&absolute)?;
+        let candidate = canonicalize_with_missing_leaf(&absolute)?;
+        // Validate every prospective component before the first root write.
+        crate::pairing_review_io::runtime_path(&candidate.join("root-check"))?;
+        reject_redirected_ancestors(&candidate)?;
+        fs::create_dir_all(&candidate)
+            .map_err(|error| MarshalError::io(candidate.display().to_string(), error))?;
+        self.validate_root(&candidate)
+    }
 }
 
 fn reject_traversal(path: &Path) -> Result<(), MarshalError> {
@@ -118,9 +145,27 @@ impl PathPolicy for WindowsPathPolicy {
 
     fn validate_root(&self, root: &Path) -> Result<PathBuf, MarshalError> {
         reject_traversal(root)?;
+        let absolute: PathBuf = if root.is_absolute() {
+            root.to_path_buf()
+        } else {
+            std::env::current_dir()
+                .map_err(|error| {
+                    MarshalError::io("discover current directory for portable root", error)
+                })?
+                .join(root)
+        }
+        .components()
+        .collect();
+        crate::pairing_review_io::runtime_path(&absolute.join("root-check"))?;
         reject_redirected_ancestors(root)?;
         let canonical = fs::canonicalize(root)
             .map_err(|e| MarshalError::RootResolution(format!("{}: {e}", root.display())))?;
+        if !canonical.is_dir() {
+            return Err(MarshalError::RootResolution(format!(
+                "root must be a directory: '{}'; select a portable directory",
+                root.display()
+            )));
+        }
         if has_reparse_point(&canonical)? {
             return Err(MarshalError::RootResolution(format!(
                 "root is a reparse point: '{}'",

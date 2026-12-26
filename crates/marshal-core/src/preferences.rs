@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use crate::MarshalError;
+use crate::{MarshalError, PathPolicy};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ServicePortConfig {
@@ -281,6 +281,19 @@ impl Preferences {
         fs::write(&tmp, self.to_toml().as_bytes())
             .map_err(|e| MarshalError::io(tmp.display().to_string(), e))?;
         fs::rename(&tmp, &path).map_err(|e| MarshalError::io(path.display().to_string(), e))
+    }
+
+    /// Validate the root and both output paths before the first preference write.
+    /// The platform adapter supplies OS-specific path checks.
+    pub fn save_for_root_checked(
+        &self,
+        root: &Path,
+        policy: &dyn PathPolicy,
+    ) -> Result<(), MarshalError> {
+        let root = policy.validate_root(root)?;
+        policy.resolve_under_root(&root, Path::new("config/preferences.toml"))?;
+        policy.resolve_under_root(&root, Path::new("config/preferences.toml.tmp"))?;
+        self.save_for_root(&root)
     }
 
     pub fn to_toml(&self) -> String {

@@ -1,14 +1,5 @@
 [
   {
-    "name": "ab_glyph",
-    "version": "0.2.32",
-    "license": "Apache-2.0",
-    "source": "https://crates.io/crates/ab_glyph/0.2.32",
-    "notices": [
-      "third-party/licenses/ab_glyph-0.2.32/LICENSE"
-    ]
-  },
-  {
     "name": "ab_glyph_rasterizer",
     "version": "0.1.10",
     "license": "Apache-2.0",
@@ -468,6 +459,25 @@
     ]
   },
   {
+    "name": "foldhash",
+    "version": "0.2.0",
+    "license": "Zlib",
+    "source": "https://crates.io/crates/foldhash/0.2.0",
+    "notices": [
+      "third-party/licenses/foldhash-0.2.0/LICENSE"
+    ]
+  },
+  {
+    "name": "font-types",
+    "version": "0.12.7",
+    "license": "MIT OR Apache-2.0",
+    "source": "https://crates.io/crates/font-types/0.12.7",
+    "notices": [
+      "third-party/licenses/font-types-0.12.7/LICENSE-APACHE",
+      "third-party/licenses/font-types-0.12.7/LICENSE-MIT"
+    ]
+  },
+  {
     "name": "form_urlencoded",
     "version": "1.2.3",
     "license": "MIT OR Apache-2.0",
@@ -913,15 +923,6 @@
     ]
   },
   {
-    "name": "owned_ttf_parser",
-    "version": "0.25.1",
-    "license": "Apache-2.0",
-    "source": "https://crates.io/crates/owned_ttf_parser/0.25.1",
-    "notices": [
-      "third-party/licenses/owned_ttf_parser-0.25.1/LICENSE"
-    ]
-  },
-  {
     "name": "parking_lot",
     "version": "0.12.5",
     "license": "MIT OR Apache-2.0",
@@ -1071,6 +1072,16 @@
     ]
   },
   {
+    "name": "read-fonts",
+    "version": "0.47.0",
+    "license": "MIT OR Apache-2.0",
+    "source": "https://crates.io/crates/read-fonts/0.47.0",
+    "notices": [
+      "third-party/licenses/read-fonts-0.47.0/LICENSE-APACHE",
+      "third-party/licenses/read-fonts-0.47.0/LICENSE-MIT"
+    ]
+  },
+  {
     "name": "ring",
     "version": "0.17.14",
     "license": "Apache-2.0 AND ISC",
@@ -1133,32 +1144,32 @@
   },
   {
     "name": "serde",
-    "version": "1.0.229",
+    "version": "1.0.230",
     "license": "MIT OR Apache-2.0",
-    "source": "https://crates.io/crates/serde/1.0.229",
+    "source": "https://crates.io/crates/serde/1.0.230",
     "notices": [
-      "third-party/licenses/serde-1.0.229/LICENSE-APACHE",
-      "third-party/licenses/serde-1.0.229/LICENSE-MIT"
+      "third-party/licenses/serde-1.0.230/LICENSE-APACHE",
+      "third-party/licenses/serde-1.0.230/LICENSE-MIT"
     ]
   },
   {
     "name": "serde_core",
-    "version": "1.0.229",
+    "version": "1.0.230",
     "license": "MIT OR Apache-2.0",
-    "source": "https://crates.io/crates/serde_core/1.0.229",
+    "source": "https://crates.io/crates/serde_core/1.0.230",
     "notices": [
-      "third-party/licenses/serde_core-1.0.229/LICENSE-APACHE",
-      "third-party/licenses/serde_core-1.0.229/LICENSE-MIT"
+      "third-party/licenses/serde_core-1.0.230/LICENSE-APACHE",
+      "third-party/licenses/serde_core-1.0.230/LICENSE-MIT"
     ]
   },
   {
     "name": "serde_derive",
-    "version": "1.0.229",
+    "version": "1.0.230",
     "license": "MIT OR Apache-2.0",
-    "source": "https://crates.io/crates/serde_derive/1.0.229",
+    "source": "https://crates.io/crates/serde_derive/1.0.230",
     "notices": [
-      "third-party/licenses/serde_derive-1.0.229/LICENSE-APACHE",
-      "third-party/licenses/serde_derive-1.0.229/LICENSE-MIT"
+      "third-party/licenses/serde_derive-1.0.230/LICENSE-APACHE",
+      "third-party/licenses/serde_derive-1.0.230/LICENSE-MIT"
     ]
   },
   {
@@ -1198,6 +1209,16 @@
     "source": "https://crates.io/crates/simd-adler32/0.3.10",
     "notices": [
       "third-party/licenses/simd-adler32-0.3.10/LICENSE.md"
+    ]
+  },
+  {
+    "name": "skrifa",
+    "version": "0.50.0",
+    "license": "MIT OR Apache-2.0",
+    "source": "https://crates.io/crates/skrifa/0.50.0",
+    "notices": [
+      "third-party/licenses/skrifa-0.50.0/LICENSE-APACHE",
+      "third-party/licenses/skrifa-0.50.0/LICENSE-MIT"
     ]
   },
   {
@@ -1403,16 +1424,6 @@
       "third-party/licenses/tray-icon-0.20.1/LICENSE-APACHE",
       "third-party/licenses/tray-icon-0.20.1/LICENSE-MIT",
       "third-party/licenses/tray-icon-0.20.1/LICENSE.spdx"
-    ]
-  },
-  {
-    "name": "ttf-parser",
-    "version": "0.25.1",
-    "license": "MIT OR Apache-2.0",
-    "source": "https://crates.io/crates/ttf-parser/0.25.1",
-    "notices": [
-      "third-party/licenses/ttf-parser-0.25.1/LICENSE-APACHE",
-      "third-party/licenses/ttf-parser-0.25.1/LICENSE-MIT"
     ]
   },
   {

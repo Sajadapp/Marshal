@@ -1,6 +1,6 @@
 #![allow(clippy::unwrap_used, clippy::panic_in_result_fn)]
 use super::*;
-use crate::helper_pairing::{digest, rsa, Algorithm, Key, Pairing};
+use crate::helper_pairing::{checked_role, digest, rsa, Algorithm, Key};
 use crate::helper_protocol::{validate_operation, Authorization};
 use windows_sys::Win32::Security::Cryptography::{
     BCryptExportKey, BCryptFinalizeKeyPair, BCryptGenerateKeyPair, BCryptSignHash,
@@ -93,27 +93,123 @@ fn native_cng_signature_and_pinned_image_pairing_reject_tamper_and_role_substitu
     std::fs::write(&helper, b"fixture helper bytes").unwrap();
     let (_algorithm, key, public) = keypair();
     let hash = |p: &Path| hex::encode(Sha256::digest(std::fs::read(p).unwrap()));
-    let value = signed(
-        json!({"protocol":1,"release":"fixture-1","helper_sha256":hash(&helper),"cli_sha256":hash(&core),"desktop_sha256":hash(&core)}),
-        &key,
+    use crate::pairing_policy as policy;
+    let payload = json!({"purpose":"marshal-pairing","protocol":2,"version":policy::VERSION,"epoch":2,"not_before":100,"expires":200,"public_key_sha256":policy::sha(&public),"approval_sha256":"c".repeat(64),"release":"fixture-1","helper_sha256":hash(&helper),"cli_sha256":hash(&core),"desktop_sha256":"a".repeat(64)});
+    let value = signed(payload.clone(), &key);
+    let raw = serde_json::to_vec(&value).unwrap();
+    assert_eq!(
+        policy::manifest(&raw, &public, "fixture-1", 100).unwrap(),
+        payload
     );
-    let pairing = Pairing::verify(root.clone(), &value, &public, "fixture-1").unwrap();
-    let pinned = pairing.image(&helper, true).unwrap();
+    let pinned = checked_role(&root, &payload, &helper, true).unwrap();
     assert!(std::fs::write(&helper, b"tampered").is_err());
     assert!(std::fs::rename(&helper, root.join("replaced.exe")).is_err());
     drop(pinned);
-    assert!(pairing.image(&core, true).is_err());
-    assert!(pairing.image(&helper, false).is_err());
-    assert!(pairing.image(&root.join("missing.exe"), true).is_err());
-    let mut modified = value.clone();
-    modified["payload"]["helper_sha256"] = json!("a".repeat(64));
-    assert!(Pairing::verify(root.clone(), &modified, &public, "fixture-1").is_err());
-    assert!(Pairing::verify(root.clone(), &value, &public, "outdated").is_err());
-    let (_, _, wrong_key) = keypair();
-    assert!(Pairing::verify(root.clone(), &value, &wrong_key, "fixture-1").is_err());
+    assert!(checked_role(&root, &payload, &core, true).is_err());
+    assert!(checked_role(&root, &payload, &helper, false).is_err());
+    assert!(checked_role(&root, &payload, &root.join("missing.exe"), true).is_err());
+    for field in [
+        "cli_sha256",
+        "desktop_sha256",
+        "helper_sha256",
+        "approval_sha256",
+        "public_key_sha256",
+        "epoch",
+        "expires",
+        "not_before",
+        "release",
+        "purpose",
+        "version",
+        "protocol",
+    ] {
+        let mut modified = value.clone();
+        modified["payload"][field] = match field {
+            "epoch" => json!(3),
+            "expires" => json!(201),
+            "not_before" => json!(99),
+            _ => json!("f".repeat(64)),
+        };
+        assert!(
+            policy::manifest(
+                &serde_json::to_vec(&modified).unwrap(),
+                &public,
+                "fixture-1",
+                100
+            )
+            .is_err(),
+            "{field}"
+        );
+    }
+    assert!(policy::manifest(&raw, &public, "outdated", 100).is_err());
+    let (_other_algorithm, other_key, wrong_key) = keypair();
+    assert!(policy::manifest(&raw, &wrong_key, "fixture-1", 100).is_err());
+    let wrong = signed(payload.clone(), &other_key);
+    assert!(policy::manifest(
+        &serde_json::to_vec(&wrong).unwrap(),
+        &public,
+        "fixture-1",
+        100
+    )
+    .is_err());
     std::fs::write(&helper, b"replaced").unwrap();
-    assert!(pairing.image(&helper, true).is_err());
+    assert!(checked_role(&root, &payload, &helper, true).is_err());
     std::fs::remove_dir_all(root).unwrap();
+}
+#[test]
+fn disposable_owner_review_manifest_and_activation_round_trip() {
+    use crate::{
+        pairing_policy as policy,
+        pairing_review::{
+            review_with,
+            tests::{fixture_for, role_image, MockStore, REVIEWER},
+        },
+    };
+    let (_algorithm, key, public) = keypair();
+    let (a, image) = fixture_for(&public);
+    let store = MockStore {
+        bytes: serde_json::to_vec(&a).unwrap(),
+        changed: false,
+        checked: std::cell::Cell::new(false),
+    };
+    let check = |raw: Option<Vec<u8>>| {
+        review_with(
+            &store,
+            REVIEWER,
+            &"b".repeat(64),
+            || Ok(120),
+            |name| Ok(role_image(&image, name)),
+            || Ok(raw),
+        )
+    };
+    let receipt = check(None).unwrap();
+    assert_eq!(receipt["manifest_verified"], false);
+    let payload = &receipt["payload"];
+    let raw = serde_json::to_vec(&signed(payload.clone(), &key)).unwrap();
+    let verified = check(Some(raw.clone())).unwrap();
+    assert_eq!(verified["signed"], false);
+    assert_eq!(verified["manifest_verified"], true);
+    assert_eq!(verified["manifest_sha256"], policy::sha(&raw));
+    let mut other = payload.clone();
+    other["epoch"] = json!(3);
+    assert!(check(Some(serde_json::to_vec(&signed(other, &key)).unwrap())).is_err());
+    let dir = Path::new(r"C:\OwnerFixture");
+    let active=serde_json::to_vec(&json!({"schema_version":2,"epoch":2,"manifest_sha256":verified["manifest_sha256"],"directory":dir})).unwrap();
+    let p = policy::manifest(&raw, &public, "TEST-ONLY", 120).unwrap();
+    assert!(policy::active((&active, 2), &p, &policy::sha(&raw), dir, 199).is_ok());
+    for floor in [0, 1, 3, u64::MAX] {
+        assert!(policy::active((&active, floor), &p, &policy::sha(&raw), dir, 120).is_err());
+    }
+    assert!(policy::active((&active, 2), &p, &policy::sha(&raw), dir, 200).is_err());
+    assert!(policy::active(
+        (&active, 2),
+        &p,
+        &policy::sha(&raw),
+        Path::new(r"C:\Elsewhere"),
+        120
+    )
+    .is_err());
+    assert!(policy::active((&active, 2), &p, &"a".repeat(64), dir, 120).is_err());
+    assert!(policy::active((&[], 2), &p, &policy::sha(&raw), dir, 120).is_err());
 }
 #[test]
 fn protocol_challenge_digest_allowlist_and_single_use_are_enforced() {
@@ -213,12 +309,22 @@ fn native_memory_certificate_store_exact_add_remove_inverse_and_invalid_ca() {
 }
 #[test]
 fn unprovisioned_build_never_requests_consent_or_elevation() {
-    if option_env!("MARSHAL_PAIRING_PUBLIC_KEY").is_none() {
-        assert_eq!(
-            crate::run_system_operation(operation()).unwrap_err().code(),
-            "E_PRIVILEGE_BOUNDARY"
-        );
-    }
+    assert!(
+        option_env!("MARSHAL_PAIRING_PUBLIC_KEY").is_none(),
+        "requires an unprovisioned test build"
+    );
+    crate::require_unprivileged_process().unwrap_or_else(|error| {
+        panic!(
+            "ordinary process prerequisite failed before anchor refusal could be tested: {error}"
+        )
+    });
+    let error = crate::run_system_operation(operation()).unwrap_err();
+    assert_eq!(error.code(), "E_PRIVILEGE_BOUNDARY");
+    assert!(
+        matches!(&error, MarshalError::PrivilegeBoundary(reason) if reason == "missing or malformed compiled public pairing record; obtain an independently reviewed paired build"),
+        "anchor branch not reached: {error}"
+    );
+    println!("verified anchor-processing refusal before consent/elevation: {error}");
 }
 
 #[test]

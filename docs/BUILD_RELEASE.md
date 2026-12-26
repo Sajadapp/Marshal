@@ -23,10 +23,10 @@ Build all three binaries before integration tests. Tests use disposable roots; o
 
 ```powershell
 python scripts/prepare_release.py
-python scripts/prepare_release.py --verify target/final-release-candidate
+python scripts/prepare_release.py --verify target/pairing-local/control/preview-package
 ```
 
-The packager requires fresh output/build directories and builds the matching CLI, desktop and helper for `x86_64-pc-windows-msvc`. It copies an allowlist of executables, guides and licenses, records relative source names and hashes, and produces a ZIP, artifact manifest and SHA256SUMS. It rejects source changes during the build. ZIP ordering and timestamps are deterministic; compiler output is not claimed reproducible.
+The packager requires fresh output/build directories and builds the matching CLI, desktop and helper for `x86_64-pc-windows-msvc`. It copies an allowlist of executables, guides and licenses, records relative source names and hashes, and produces a ZIP, artifact manifest and SHA256SUMS. It rejects source changes during the build. The packager requires two clean builds with byte-identical executables. This check applies to those local builds only.
 
 For another build, select fresh directories using `--output target/<name>` and `--build-dir target/<fresh-build>`. Verify final bytes before uploading. Never package the whole workspace or a portable user root.
 

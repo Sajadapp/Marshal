@@ -1,0 +1,12 @@
+[package]
+name = "ab_glyph"
+version = "0.2.33+marshal.1"
+publish = false
+edition = "2021"
+rust-version = "1.88"
+license = "MIT OR Apache-2.0"
+description = "Marshal's private epaint 0.31 font adapter, not upstream ab_glyph"
+
+[dependencies]
+ab_glyph_rasterizer = "=0.1.10"
+skrifa = { version = "=0.50.0", default-features = false, features = ["std"] }

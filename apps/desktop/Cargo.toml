@@ -19,3 +19,7 @@ tray-icon.workspace = true
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+# Exercise the same patched API as epaint.
+ab_glyph = "=0.2.33"

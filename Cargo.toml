@@ -75,3 +75,7 @@ opt-level = 3
 lto = "thin"
 codegen-units = 1
 strip = "symbols"
+
+# Private epaint 0.31 compatibility surface. See ADR-0023.
+[patch.crates-io]
+ab_glyph = { path = "third-party/epaint-font" }

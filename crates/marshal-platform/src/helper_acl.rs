@@ -1,12 +1,12 @@
 //! Binary identity is meaningful only in a directory the ordinary caller cannot replace.
 use crate::{helper_pairing::denied, ipc_io::Handle};
 use marshal_core::MarshalError;
-use std::{os::windows::ffi::OsStrExt, path::Path};
+use std::{os::windows::io::AsRawHandle, path::Path};
 use windows_sys::Win32::{
     Foundation::{LocalFree, HANDLE},
     Security::{
         AccessCheck,
-        Authorization::{GetNamedSecurityInfoW, SE_FILE_OBJECT},
+        Authorization::{GetSecurityInfo, SE_FILE_OBJECT},
         DuplicateToken, SecurityImpersonation, DACL_SECURITY_INFORMATION, GENERIC_MAPPING,
         GROUP_SECURITY_INFORMATION, OWNER_SECURITY_INFORMATION, PRIVILEGE_SET, TOKEN_DUPLICATE,
         TOKEN_QUERY,
@@ -31,16 +31,13 @@ pub(crate) fn require_protected_build(core: HANDLE, image: &Path) -> Result<(), 
         ));
     }
     let token = Handle(raw);
-    crate::path::reject_redirected_ancestors(image)?;
-    let image = std::fs::canonicalize(image)
-        .map_err(|e| MarshalError::io(image.display().to_string(), e))?;
-    for (index, path) in image.ancestors().enumerate() {
-        let name: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+    let held = crate::pairing_review_io::LockedFile::open_runtime(image)?;
+    for (index, file) in held.handles().rev().enumerate() {
         let mut descriptor = std::ptr::null_mut();
-        // SAFETY: canonical existing filesystem name; LocalAlloc descriptor output.
+        // SAFETY: live held file handle and writable LocalAlloc descriptor output.
         let status = unsafe {
-            GetNamedSecurityInfoW(
-                name.as_ptr(),
+            GetSecurityInfo(
+                file.as_raw_handle(),
                 SE_FILE_OBJECT,
                 OWNER_SECURITY_INFORMATION | GROUP_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION,
                 std::ptr::null_mut(),
@@ -78,7 +75,7 @@ pub(crate) fn require_protected_build(core: HANDLE, image: &Path) -> Result<(), 
                 &mut allowed,
             )
         };
-        // SAFETY: descriptor allocated by GetNamedSecurityInfoW and freed once.
+        // SAFETY: descriptor allocated by GetSecurityInfo and freed once.
         unsafe { LocalFree(descriptor) };
         if checked == 0 || allowed == 0 {
             return Err(denied(
@@ -93,7 +90,7 @@ pub(crate) fn require_protected_build(core: HANDLE, image: &Path) -> Result<(), 
             0x40 | 0x10000 | 0x40000 | 0x80000
         };
         if granted & forbidden != 0 {
-            return Err(denied(format!("paired executable/directory is mutable by the ordinary core token at '{}'; owner must provision an administrator-protected matched build; do not elevate this portable writable copy",path.display())));
+            return Err(denied(format!("paired executable/directory ancestry is mutable by the ordinary core token for '{}'; owner must provision an administrator-protected matched build; do not elevate this portable writable copy",image.display())));
         }
     }
     Ok(())
@@ -118,7 +115,14 @@ mod tests {
         std::fs::write(&path, b"fixture").unwrap();
         // SAFETY: current process pseudo handle, used only for token queries.
         let process = unsafe { windows_sys::Win32::System::Threading::GetCurrentProcess() };
-        assert!(super::require_protected_build(process, &path).is_err());
+        let error = super::require_protected_build(process, &path).unwrap_err();
+        assert_eq!(error.code(), "E_PRIVILEGE_BOUNDARY");
+        let expected = format!("paired executable/directory ancestry is mutable by the ordinary core token for '{}'; owner must provision an administrator-protected matched build; do not elevate this portable writable copy", path.display());
+        assert!(
+            matches!(&error, marshal_core::MarshalError::PrivilegeBoundary(reason) if reason == &expected),
+            "permission branch not reached: {error}"
+        );
+        println!("verified successful ACL query followed by writable-build rejection: {error}");
         std::fs::remove_dir_all(root).unwrap();
     }
 }

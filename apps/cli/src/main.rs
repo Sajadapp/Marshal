@@ -27,11 +27,21 @@ use marshal_services::Engine;
 mod mcp;
 
 fn main() -> std::process::ExitCode {
-    match run() {
+    let args: Vec<String> = env::args().skip(1).collect();
+    if args.first().is_some_and(|arg| arg == "pairing-review") {
+        let result = run_pairing_review(&args);
+        println!("{}", review_response(&result));
+        return if result.is_ok() {
+            std::process::ExitCode::SUCCESS
+        } else {
+            std::process::ExitCode::from(2)
+        };
+    }
+    match run(&args) {
         Ok(code) => code,
         Err(error) => {
             eprintln!("ERROR [{}] {error}", error.code());
-            if env::args().any(|arg| arg == "--json") {
+            if args.iter().any(|arg| arg == "--json") {
                 emit(
                     &IpcResponse::Err {
                         code: error.code().into(),
@@ -47,9 +57,41 @@ fn main() -> std::process::ExitCode {
     }
 }
 
-fn run() -> Result<std::process::ExitCode, MarshalError> {
+fn review_response(result: &Result<serde_json::Value, MarshalError>) -> serde_json::Value {
+    match result {
+        Ok(value) => serde_json::json!({"schema_version":1,"ok":true,"data":value}),
+        Err(error) => serde_json::json!({"schema_version":1,"ok":false,"error":{
+            "code":error.code(),"message":error.to_string(),"retryable":error.retryable(),
+            "operation":"public pairing review","correlation_id":new_correlation_id()}}),
+    }
+}
+
+fn run_pairing_review(args: &[String]) -> Result<serde_json::Value, MarshalError> {
     marshal_platform::require_unprivileged_process()?;
-    let args: Vec<String> = env::args().skip(1).collect();
+    // Public-only review runs before root discovery. It never creates a root,
+    // contacts a daemon, signs, or accepts a caller-selected trust store.
+    let (dir, signed) = review_arguments(args)?;
+    if signed {
+        marshal_platform::review_signed_pairing_build(dir)
+    } else {
+        marshal_platform::review_pairing_build(dir)
+    }
+}
+fn review_arguments(args: &[String]) -> Result<(&Path, bool), MarshalError> {
+    let args = args.strip_suffix(&[String::from("--json")]).unwrap_or(args);
+    let signed = args.len() == 4 && args[3] == "--verify-manifest";
+    if (args.len() != 3 && !signed)
+        || args[1] != "--build-dir"
+        || args[2].starts_with("--")
+        || args[2].is_empty()
+    {
+        return Err(MarshalError::InvalidInput("pairing-review requires exactly --build-dir <absolute local staging directory> [--verify-manifest] [--json]; trust overrides and signing inputs are unsupported".into()));
+    }
+    Ok((Path::new(&args[2]), signed))
+}
+
+fn run(args: &[String]) -> Result<std::process::ExitCode, MarshalError> {
+    marshal_platform::require_unprivileged_process()?;
     if args.iter().any(|a| a == "--version" || a == "-V") {
         println!("marshal {}", env!("CARGO_PKG_VERSION"));
         return Ok(std::process::ExitCode::SUCCESS);
@@ -676,4 +718,57 @@ fn child_mode(args: &[&String]) -> Result<(), MarshalError> {
 #[cfg(debug_assertions)]
 fn park(seconds: u64) {
     thread::sleep(Duration::from_secs(seconds));
+}
+
+#[cfg(test)]
+mod pairing_output_tests {
+    #[test]
+    fn review_modes_have_no_trust_or_output_override() {
+        let parse = |extra: &[&str]| {
+            let mut args = vec![
+                "pairing-review".to_string(),
+                "--build-dir".into(),
+                r"C:\Stage".into(),
+            ];
+            args.extend(extra.iter().map(|v| v.to_string()));
+            super::review_arguments(&args)
+                .map(|(_, signed)| signed)
+                .ok()
+        };
+        assert_eq!(parse(&[]), Some(false));
+        assert_eq!(parse(&["--verify-manifest", "--json"]), Some(true));
+        for flag in [
+            "--store",
+            "--key",
+            "--approval",
+            "--write",
+            "--sign",
+            "--now",
+        ] {
+            assert_eq!(parse(&[flag]), None);
+        }
+        assert_eq!(parse(&["--json", "--json"]), None);
+    }
+    #[test]
+    fn success_and_failure_have_one_versioned_envelope() {
+        let good = super::review_response(&Ok(serde_json::json!({"signed":false})));
+        assert_eq!(good["schema_version"], 1);
+        assert_eq!(good["ok"], true);
+        assert_eq!(good["data"]["signed"], false);
+        for error in [
+            marshal_core::MarshalError::InvalidInput("invalid arguments".into()),
+            marshal_core::MarshalError::PrivilegeBoundary("permission required".into()),
+            marshal_core::MarshalError::Platform {
+                operation: "read".into(),
+                detail: "failed".into(),
+            },
+        ] {
+            let code = error.code();
+            let bad = super::review_response(&Err(error));
+            assert_eq!(bad["schema_version"], 1);
+            assert_eq!(bad["ok"], false);
+            assert_eq!(bad["error"]["code"], code);
+            assert!(bad["data"].is_null());
+        }
+    }
 }

@@ -13,7 +13,7 @@ permissions:
 jobs:
   windows-ci:
     runs-on: windows-2022
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       # Official v4.2.2 revision, independently read with git ls-remote.
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -28,6 +28,15 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Locked dependency fetch failed' }
       - name: Check formatting
         run: cargo fmt --all -- --check
+      - name: Check private epaint adapter and installed font rendering
+        shell: pwsh
+        run: |
+          python -B scripts/check_desktop_fonts.py --lint
+          if ($LASTEXITCODE -ne 0) { throw 'Desktop font graph or adapter lint failed' }
+          rustfmt --edition 2021 --check third-party/epaint-font/src/lib.rs
+          if ($LASTEXITCODE -ne 0) { throw 'Font adapter formatting failed' }
+          cargo test -p marshal-desktop --locked --offline -- fonts::tests::
+          if ($LASTEXITCODE -ne 0) { throw 'Desktop font regressions failed' }
       - name: Verify declared minimum Rust
         shell: pwsh
         run: |
@@ -44,6 +53,22 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Matching CLI/desktop/helper prerequisite build failed' }
           ./scripts/ci-medium-tests.ps1
           if ($LASTEXITCODE -ne 0) { throw 'Workspace tests failed' }
+      - name: Require matching clean previews, verified package and public tests
+        shell: pwsh
+        run: |
+          # Only this identical offline setting is accepted from parent Cargo vars.
+          # Rust selection is explicit in build_control.py. Remove CI's setup hint.
+          Remove-Item Env:RUSTUP_TOOLCHAIN -ErrorAction SilentlyContinue
+          Remove-Item Env:RUSTUP_HOME -ErrorAction SilentlyContinue
+          Remove-Item Env:CARGO_HOME -ErrorAction SilentlyContinue
+          python -B scripts/validate_pairing.py all --ci --base target/pairing-ci
+          if ($LASTEXITCODE -ne 0) { throw 'Controlled safe validation failed' }
+          $pair = Get-Content -Raw -ErrorAction Stop target/pairing-ci/rebuild-comparison.json | ConvertFrom-Json -ErrorAction Stop
+          if ($pair.inputs_equal -ne $true -or $pair.binary_hashes_equal -ne $true) { throw 'Preview inputs or binaries differ' }
+          foreach ($image in 'marshal.exe','marshal-desktop.exe','marshal-system.exe') {
+            if ($pair.byte_equal.$image -ne $true) { throw "Missing byte match for $image" }
+          }
+          # No production authority, security-state mutation, or token-dependent tests.
       - name: Check dependency advisories, licenses, bans and sources
         shell: pwsh
         run: |
