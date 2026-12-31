@@ -1,19 +1,30 @@
-# Marshal
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="resources/branding/marshal-wordmark-dark.png">
+  <img src="resources/branding/marshal-wordmark.png" alt="Marshal" width="720">
+</picture>
+</p>
 
-<img src="resources/branding/marshal-wordmark.png" alt="Marshal" width="720">
+**Manage a portable Windows development environment from a desktop app, a CLI or an MCP client.** Marshal keeps services, sites, runtime packages and project backups under a portable root you choose.
 
-<img src="resources/branding/marshal-demo.gif" alt="Marshal desktop interface demo" width="800">
+[Download the Windows preview](#download-the-windows-preview) · [Build from source](#build) · [CLI and MCP](#run) · [Guides](#guides)
 
 [![Rust: 1.88+](https://img.shields.io/badge/rust-1.88%2B-007ec6?style=flat)](Cargo.toml)
 [![Platform: Windows x64](https://img.shields.io/badge/platform-Windows%20x64-007ec6?style=flat)](docs/WINDOWS_SUPPORT.md)
 [![Architecture: 7 crates | 3 apps](https://img.shields.io/badge/architecture-7%20crates%20%7C%203%20apps-97ca00?style=flat)](Cargo.toml)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-fe7d37?style=flat)](LICENSE-MIT)
 
-Marshal is a portable development environment manager for Windows, with an egui desktop, a CLI and a local MCP server. It manages development services, sites, runtime packages and project backups.
+<img src="resources/branding/marshal-demo.gif" alt="Marshal desktop interface demo" width="800">
 
-Original code is licensed under **MIT OR Apache-2.0**. Dependencies retain their own licenses; see [third-party notices](THIRD_PARTY_NOTICES.md).
+## Choose an interface
 
-Marshal is an experimental Windows x64 preview. See [supported environments and limitations](docs/WINDOWS_SUPPORT.md).
+| Interface | Start here |
+| --- | --- |
+| Desktop | Open `marshal-desktop.exe` to manage your environment in the egui app. |
+| CLI | Start the daemon, then inspect service status as JSON from a terminal. |
+| MCP | Connect an MCP client over stdio using the same portable root as the daemon. |
+
+> **Preview limits:** Windows 11 x64 has local development coverage. Windows 10 is unverified. Runtime packages download on demand. Backups and updates are manual. Read the [support matrix](docs/WINDOWS_SUPPORT.md) before moving existing projects.
 
 ## Download the Windows preview
 
@@ -33,6 +44,11 @@ This version is a prerelease. Use the explicit links above; GitHub's
 `/releases/latest` endpoint excludes prereleases ([GitHub documentation](https://docs.github.com/en/rest/releases/releases#get-the-latest-release)).
 
 ## Build
+
+```powershell
+git clone https://github.com/Sajadapp/Marshal.git
+cd Marshal
+```
 
 Install Visual Studio C++ x64 build tools and the Windows SDK. The repository pins Rust 1.100.1; the minimum supported Rust version is 1.88.
 
@@ -80,3 +96,7 @@ See the guides below for commands. The `mcp` command serves the local MCP interf
 - [Security reporting](SECURITY.md) and [contributing](CONTRIBUTING.md)
 
 Runtime archives are downloaded on demand, with pinned SHA-256 checks; they are not stored in Git. See [runtime installation](docs/RUNTIME_INSTALLATION.md) and [local catalog verification](docs/RUNTIME_CATALOG_VERIFICATION.md).
+
+## License
+
+Original code: [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE). Dependencies retain their own licenses; see [third-party notices](THIRD_PARTY_NOTICES.md).
